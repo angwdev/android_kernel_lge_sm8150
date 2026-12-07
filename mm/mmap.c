@@ -46,6 +46,7 @@
 #include <linux/pkeys.h>
 #include <linux/oom.h>
 #include <linux/sched/mm.h>
+#include <linux/simple_lmk.h>
 
 #include <linux/uaccess.h>
 #include <asm/cacheflush.h>
@@ -3064,6 +3065,7 @@ void exit_mmap(struct mm_struct *mm)
 		__oom_reap_task_mm(mm);
 
 		set_bit(MMF_OOM_SKIP, &mm->flags);
+		simple_lmk_mm_freed(mm);
 	}
 
 	down_write(&mm->mmap_sem);
