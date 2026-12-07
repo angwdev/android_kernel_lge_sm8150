@@ -92,7 +92,7 @@ config USB_PCI
 	  When say N here it will not build PCI related code in USB driver.
 
 config USB_HOST_NOTIFY
-	boolean "USB notify layer"
+	bool "USB notify layer"
 	depends on USB
 	default y
 	---help---
