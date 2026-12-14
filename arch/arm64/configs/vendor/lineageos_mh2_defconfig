@@ -706,6 +706,28 @@ CONFIG_QFMT_V2=y
 CONFIG_FUSE_FS=y
 CONFIG_OVERLAY_FS=y
 CONFIG_INCREMENTAL_FS=y
+
+# KernelSU Next (manual hooks, no kprobes -- CONFIG_KPROBES is unset on
+# this board; see kernel-ksu-branch.md for provenance/caveats).
+#
+# SUSFS is NOT enabled. The vendored KernelSU-Next fork
+# (sidex15/KernelSU-Next next-susfs-experimental aa12c9baef15) was built
+# against sidex15's SUSFS v2.3.0 API (SUSFS_VARIANT, CMD_SUSFS_SHOW_*,
+# struct task_struct::susfs_task_state, etc.), none of which exist in
+# the susfs4ksu v1.4.2 base (fs/susfs.c, include/linux/susfs.h) that is
+# actually vendored on this branch -- confirmed on the AWS build box:
+# CONFIG_KSU_SUSFS=y fails drivers/kernelsu/core_hook.c with 10 distinct
+# "undeclared identifier"/"no member named" errors for exactly those
+# v2.3.0-only symbols. Porting the real v2.3.0 fs/susfs.c (as opposed to
+# whole-file-copying newer unrelated upstream files, which is what the
+# dropped 71b843cfc750 did and which broke fs/proc/task_mmu.c and
+# fs/proc/base.c on an unrelated 4.14 API) needs a careful hunk-by-hunk
+# forward-port of just the susfs-owned diff, which could not be done and
+# verified within this pass's time box. Per the task's explicit
+# fallback, ship KernelSU-Next WITHOUT SUSFS instead.
+CONFIG_KSU=y
+# CONFIG_KSU_SUSFS is not set
+
 CONFIG_MSDOS_FS=y
 CONFIG_VFAT_FS=y
 CONFIG_EXFAT_FS=y
