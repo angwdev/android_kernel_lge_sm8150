@@ -3464,11 +3464,11 @@ static int s3618_suspend(struct device *dev)
 	switch (boot_mode) {
 	case TOUCH_NORMAL_BOOT:
 	case TOUCH_MINIOS_AAT:
+	case TOUCH_RECOVERY_MODE:
 		break;
 	case TOUCH_MINIOS_MFTS_FOLDER:
 	case TOUCH_MINIOS_MFTS_FLAT:
 	case TOUCH_MINIOS_MFTS_CURVED:
-	case TOUCH_RECOVERY_MODE:
 		if (!ts->mfts_lpwg) {
 			TOUCH_I("%s : touch_suspend - MFTS\n", __func__);
 			touch_interrupt_control(dev, INTERRUPT_DISABLE);
@@ -3533,11 +3533,11 @@ static int s3618_resume(struct device *dev)
 	switch (boot_mode) {
 	case TOUCH_NORMAL_BOOT:
 	case TOUCH_MINIOS_AAT:
+	case TOUCH_RECOVERY_MODE:
 		break;
 	case TOUCH_MINIOS_MFTS_FOLDER:
 	case TOUCH_MINIOS_MFTS_FLAT:
 	case TOUCH_MINIOS_MFTS_CURVED:
-	case TOUCH_RECOVERY_MODE:
 		if (!ts->mfts_lpwg) {
 			touch_interrupt_control(dev, INTERRUPT_ENABLE);
 			s3618_power(dev, POWER_ON);
