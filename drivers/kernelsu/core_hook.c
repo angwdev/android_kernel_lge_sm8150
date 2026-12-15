@@ -67,7 +67,15 @@ extern bool susfs_is_mnt_devname_ksu(struct path *path);
 extern bool susfs_is_log_enabled __read_mostly;
 #endif
 #ifdef CONFIG_KSU_SUSFS_TRY_UMOUNT
-extern void susfs_run_try_umount_for_current_mnt_ns(void);
+/*
+ * susfs4ksu kernel-4.14 (SUSFS v1.5.5) only provides
+ * susfs_try_umount(uid_t target_uid) -- there is no separate
+ * "for current mnt ns" entry point in this SUSFS kernel-side version
+ * (that API was added upstream after v1.5.7, which kernel-4.14 never
+ * received). Adapted below at the call site: use the available
+ * uid-based try_umount for the calling task's own uid, which is the
+ * same operation scoped to the caller's current mount namespace.
+ */
 #endif // #ifdef CONFIG_KSU_SUSFS_TRY_UMOUNT
 #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 static bool susfs_is_umount_for_zygote_system_process_enabled = false;
@@ -645,7 +653,7 @@ int ksu_handle_prctl(int option, unsigned long arg2, unsigned long arg3,
 		}
 		if (arg2 == CMD_SUSFS_RUN_UMOUNT_FOR_CURRENT_MNT_NS) {
 			int error = 0;
-			susfs_run_try_umount_for_current_mnt_ns();
+			susfs_try_umount(current_uid().val);
 			pr_info("susfs: CMD_SUSFS_RUN_UMOUNT_FOR_CURRENT_MNT_NS -> ret: %d\n", error);
 		}
 #endif //#ifdef CONFIG_KSU_SUSFS_TRY_UMOUNT
