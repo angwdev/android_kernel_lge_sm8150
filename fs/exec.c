@@ -1755,16 +1755,17 @@ static int __do_execve_file(int fd, struct filename *filename,
 			    struct user_arg_ptr envp,
 			    int flags, struct file *file)
 {
+	char *pathbuf = NULL;
+	struct linux_binprm *bprm;
+	struct files_struct *displaced;
+	int retval;
+
 	#ifdef CONFIG_KSU
 	if (unlikely(ksu_execveat_hook))
 		ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
 	else
 		ksu_handle_execveat_sucompat(&fd, &filename, &argv, &envp, &flags);
-   	#endif
-	char *pathbuf = NULL;
-	struct linux_binprm *bprm;
-	struct files_struct *displaced;
-	int retval;
+	#endif
 
 	if (IS_ERR(filename))
 		return PTR_ERR(filename);
