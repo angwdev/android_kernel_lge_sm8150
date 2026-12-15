@@ -5,6 +5,8 @@
 
 #define pr_fmt(fmt) "devfreq_boost: " fmt
 
+#include <linux/arch_topology.h>
+#include <linux/cpumask.h>
 #include <linux/devfreq_boost.h>
 #include <linux/input.h>
 #include <linux/kthread.h>
@@ -296,23 +298,65 @@ static struct input_handler devfreq_boost_input_handler = {
 	.id_table	= devfreq_boost_ids
 };
 
+/*
+ * Our tree doesn't carry Sultan's "perf-critical kthread" API
+ * (kthread_run_perf_critical() / cpu_perf_mask: added upstream in
+ * sidex15's OpenELA-v3 release, then reverted wholesale in v5), so build
+ * the big-cluster cpumask ourselves from each CPU's arch_topology
+ * capacity (per_cpu cpu_scale, populated from capacity-dmips-mhz in the
+ * device tree) and bind the boost kthreads to it with kthread_bind_mask()
+ * instead.
+ */
+static void devfreq_boost_get_perf_mask(struct cpumask *mask)
+{
+	unsigned long max_cap = 0, min_cap = ULONG_MAX;
+	int cpu;
+
+	for_each_possible_cpu(cpu) {
+		unsigned long cap = per_cpu(cpu_scale, cpu);
+
+		if (cap > max_cap)
+			max_cap = cap;
+		if (cap < min_cap)
+			min_cap = cap;
+	}
+
+	cpumask_clear(mask);
+	if (max_cap == min_cap) {
+		/* Topology not populated yet (or single cluster); fall
+		 * back to letting the scheduler place the threads.
+		 */
+		cpumask_copy(mask, cpu_possible_mask);
+		return;
+	}
+
+	for_each_possible_cpu(cpu) {
+		if (per_cpu(cpu_scale, cpu) > min_cap)
+			cpumask_set_cpu(cpu, mask);
+	}
+}
+
 static int __init devfreq_boost_init(void)
 {
 	struct df_boost_drv *d = &df_boost_drv_g;
 	struct task_struct *thread[DEVFREQ_MAX];
+	struct cpumask perf_mask;
 	int i, ret;
+
+	devfreq_boost_get_perf_mask(&perf_mask);
 
 	for (i = 0; i < DEVFREQ_MAX; i++) {
 		struct boost_dev *b = &d->devices[i];
 
-		thread[i] = kthread_run_perf_critical(cpu_perf_mask,
-						      devfreq_boost_thread, b,
-						      "devfreq_boostd/%d", i);
+		thread[i] = kthread_create(devfreq_boost_thread, b,
+					    "devfreq_boostd/%d", i);
 		if (IS_ERR(thread[i])) {
 			ret = PTR_ERR(thread[i]);
 			pr_err("Failed to create kthread, err: %d\n", ret);
 			goto stop_kthreads;
 		}
+		kthread_bind_mask(thread[i], &perf_mask);
+		wake_up_process(thread[i]);
 	}
 
 	devfreq_boost_input_handler.private = d;
