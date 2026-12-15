@@ -263,6 +263,27 @@ static inline const struct cred *get_cred(const struct cred *cred)
  * on task_struct are attached by const pointers to prevent accidental
  * alteration of otherwise immutable credential sets.
  */
+/*
+ * KSU_SUSFS: get_cred_rcu, added for KernelSU-Next's SUSFS try_umount
+ * integration. This tree's struct cred::usage is atomic_long_t (see
+ * above), not atomic_t -- use atomic_long_inc_not_zero, not
+ * atomic_inc_not_zero, or clang errors with incompatible pointer
+ * types. Defining it here (instead of letting drivers/kernelsu's
+ * Makefile auto-inject its own atomic_t-typed version via sed) keeps
+ * the correct variant and makes the Makefile's own
+ * grep -q "get_cred_rcu" guard skip re-adding it.
+ */
+static inline const struct cred *get_cred_rcu(const struct cred *cred)
+{
+	struct cred *nonconst_cred = (struct cred *) cred;
+	if (!cred)
+		return NULL;
+	if (!atomic_long_inc_not_zero(&nonconst_cred->usage))
+		return NULL;
+	validate_creds(cred);
+	return cred;
+}
+
 static inline void put_cred(const struct cred *_cred)
 {
 	struct cred *cred = (struct cred *) _cred;
